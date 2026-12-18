@@ -177,6 +177,52 @@ body.recap-page nav {
     text-transform: uppercase;
 }
 
+.recap-years {
+    display: flex;
+    gap: 4px;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.recap-years[hidden] {
+    display: none;
+}
+
+.recap-year {
+    min-width: 44px;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--chrome-dim);
+    font: inherit;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color 0.2s,
+        color 0.2s;
+}
+
+.recap-year[aria-pressed="true"] {
+    background: var(--chrome-ink);
+    color: var(--card-frame);
+}
+
+.recap-year:focus-visible {
+    outline: 2px solid var(--primary-yellow);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) {
+    .recap-year:hover:not([aria-pressed="true"]) {
+        color: var(--chrome-ink);
+    }
+}
+
 .recap-counter {
     margin-left: auto;
     white-space: nowrap;

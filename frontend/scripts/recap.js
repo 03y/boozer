@@ -10,7 +10,10 @@
 (() => {
     "use strict";
 
-    const RECAP_YEAR = 2025;
+    // Recaps go live on Christmas Day. Before 25 Dec the latest recap is last
+    // year's; from 25 Dec onwards it is this year's. Uses the device's date.
+    const FIRST_RECAP_YEAR = 2025;
+    const RECAP_RELEASE = { month: 11, day: 25 }; // 25 December (months are 0-based)
     const SLIDE_MS = 7000;
     const CHART_SLIDE_MS = 9000;
     const HOLD_MS = 180;
@@ -36,6 +39,7 @@
     const progressEl = $("recap-progress");
     const statusEl = $("recap-status");
     const counterEl = $("recap-counter");
+    const yearsEl = $("recap-years");
     const pauseBtn = $("recap-pause");
     const prevBtn = $("recap-prev");
     const nextBtn = $("recap-next");
@@ -284,13 +288,12 @@
 
     /* ---------- story definitions ---------------------------------------- */
 
-    function buildStories(user, recap, global) {
+    function buildStories(year, user, recap, global) {
         const consumptions = recap.consumptions || {};
         const categories = recap.categories || [];
         const topItems = recap.top_items || [];
         const weekly = global.weekly_counts || [];
         const topDay = getTopDay(recap.days);
-        const p = { red: COLOURS.red, yellow: COLOURS.yellow };
 
         return [
             {
@@ -303,7 +306,7 @@
                         "subline",
                         3,
                         "This is your summary of ",
-                        accent(RECAP_YEAR, "red"),
+                        accent(year, "red"),
                         " with ",
                         accent("Boozer", "red"),
                         ".",
@@ -410,7 +413,7 @@
                         "A summary for all ",
                         accent(fmt(global.users?.count), "yellow"),
                         " boozers in ",
-                        accent(RECAP_YEAR, "yellow"),
+                        accent(year, "yellow"),
                     ),
                 ],
             },
@@ -467,6 +470,17 @@
                             { type: "button", class: "recap-action primary", "data-action": "replay" },
                             "Watch again",
                         ),
+                        hasRecap(year - 1) &&
+                            h(
+                                "button",
+                                {
+                                    type: "button",
+                                    class: "recap-action",
+                                    "data-action": "year",
+                                    "data-year": year - 1,
+                                },
+                                `See ${year - 1}`,
+                            ),
                         h("a", { class: "recap-action", href: "./index.html" }, "Leaderboard"),
                     ),
                 ],
@@ -669,7 +683,10 @@
 
         card.addEventListener("click", (e) => {
             const action = e.target.closest("[data-action]");
-            if (action?.dataset.action === "replay") {
+            if (action?.dataset.action === "year") {
+                e.preventDefault();
+                loadYear(Number(action.dataset.year));
+            } else if (action?.dataset.action === "replay") {
                 e.preventDefault();
                 paused = false;
                 show(0);
@@ -715,10 +732,76 @@
 
     /* ---------- boot ------------------------------------------------------ */
 
+    function latestRecapYear(now = new Date()) {
+        const year = now.getFullYear();
+        const released =
+            now >= new Date(year, RECAP_RELEASE.month, RECAP_RELEASE.day);
+        return released ? year : year - 1;
+    }
+
+    // The latest recap plus the one before it.
+    function recapYears() {
+        const latest = latestRecapYear();
+        return [latest, latest - 1].filter((y) => y >= FIRST_RECAP_YEAR);
+    }
+
+    function hasRecap(year) {
+        return recapYears().includes(year);
+    }
+
+    // ?year=2025 links straight to an older recap (ignored if not offered).
+    function initialYear() {
+        const requested = Number(new URLSearchParams(location.search).get("year"));
+        return hasRecap(requested) ? requested : recapYears()[0];
+    }
+
+    function renderYearSwitcher(current) {
+        const years = recapYears();
+        yearsEl.replaceChildren(
+            ...(years.length < 2
+                ? []
+                : years.map((y) =>
+                      h(
+                          "button",
+                          {
+                              type: "button",
+                              class: "recap-year",
+                              "aria-pressed": String(y === current),
+                              onclick: () => loadYear(y),
+                          },
+                          y,
+                      ),
+                  )),
+        );
+        yearsEl.hidden = years.length < 2;
+    }
+
+    function setLoading() {
+        root.classList.remove("is-message");
+        root.classList.add("is-loading");
+        pauseBtn.hidden = true;
+        statusEl.replaceChildren(
+            h("div", { class: "recap-spinner", "aria-hidden": "true" }),
+            h("p", {}, "Pouring your recap\u2026"),
+        );
+    }
+
     function showMessage(...content) {
         root.classList.remove("is-loading");
         root.classList.add("is-message");
+        pauseBtn.hidden = true;
         statusEl.replaceChildren(h("p", {}, ...content));
+    }
+
+    function stopPlayer() {
+        if (anim) anim.cancel();
+        anim = null;
+        index = -1;
+        stories = [];
+        slidesEl.textContent = "";
+        progressEl.textContent = "";
+        counterEl.textContent = "";
+        prevBtn.disabled = nextBtn.disabled = true;
     }
 
     async function fetchJson(url) {
@@ -728,11 +811,72 @@
         return data;
     }
 
+    let user = null;
+    let currentYear = null;
+    let loadToken = 0;
+    let inputBound = false;
+
+    async function loadYear(year) {
+        if (year === currentYear && !root.classList.contains("is-message")) return;
+        const token = ++loadToken;
+        currentYear = year;
+
+        const url = new URL(location.href);
+        if (year === recapYears()[0]) url.searchParams.delete("year");
+        else url.searchParams.set("year", year);
+        history.replaceState(null, "", url);
+
+        document.title = `\u{1F37A} Boozer \u00B7 ${year} Recap`;
+        $("recap-title").textContent = recapYears().length < 2 ? `${year} Recap` : "Recap";
+        renderYearSwitcher(year);
+        stopPlayer();
+        setLoading();
+
+        let recap, global;
+        try {
+            [recap, global] = await Promise.all([
+                fetchJson(
+                    `${API_BASE_URL}/users/${encodeURIComponent(user.username)}/recap?year=${year}`,
+                ),
+                fetchJson(`${API_BASE_URL}/recaps/${year}`),
+            ]);
+        } catch {
+            if (token !== loadToken) return;
+            return showMessage(`Your ${year} recap isn't available yet. Check back soon!`);
+        }
+        if (token !== loadToken) return;
+
+        stories = buildStories(year, user, recap, global);
+        renderStories();
+
+        // Wait for the first card + fonts (briefly) so it doesn't pop in.
+        mountBackground(stories[0]);
+        await Promise.race([
+            Promise.all([loadSvg(stories[0].card), document.fonts?.ready]),
+            new Promise((r) => setTimeout(r, 1500)),
+        ]);
+        if (token !== loadToken) return;
+
+        root.classList.remove("is-loading");
+        pauseBtn.hidden = false;
+        paused = false;
+        if (!inputBound) {
+            inputBound = true;
+            bindInput();
+            card.setAttribute("tabindex", "0");
+        }
+        show(0);
+        syncPlayback();
+
+        // Warm the rest of the cards in the background.
+        const warm = () => stories.forEach((s) => loadSvg(s.card));
+        (window.requestIdleCallback || setTimeout)(warm, 1000);
+    }
+
     async function init() {
         // Start fetching the first card while we wait on the API.
         loadSvg("01");
 
-        let user;
         try {
             user = await getUser();
         } catch {
@@ -744,36 +888,7 @@
             return showMessage("Recap not available right now. Please try again later.");
         }
 
-        let recap, global;
-        try {
-            [recap, global] = await Promise.all([
-                fetchJson(`${API_BASE_URL}/users/${encodeURIComponent(user.username)}/recap`),
-                fetchJson(`${API_BASE_URL}/recaps/${RECAP_YEAR}`),
-            ]);
-        } catch {
-            return showMessage("Your recap isn't available yet. Check back soon!");
-        }
-
-        stories = buildStories(user, recap, global);
-        renderStories();
-        $("recap-title").textContent = `${RECAP_YEAR} Recap`;
-
-        // Wait for the first card + fonts (briefly) so it doesn't pop in.
-        mountBackground(stories[0]);
-        await Promise.race([
-            Promise.all([loadSvg(stories[0].card), document.fonts?.ready]),
-            new Promise((r) => setTimeout(r, 1500)),
-        ]);
-
-        root.classList.remove("is-loading");
-        pauseBtn.hidden = false;
-        bindInput();
-        show(0);
-        card.setAttribute("tabindex", "0");
-
-        // Warm the rest of the cards in the background.
-        const warm = () => stories.forEach((s) => loadSvg(s.card));
-        (window.requestIdleCallback || setTimeout)(warm, 1000);
+        loadYear(initialYear());
     }
 
     init();
