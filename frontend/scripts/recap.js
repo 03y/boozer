@@ -14,6 +14,9 @@
     // year's; from 25 Dec onwards it is this year's. Uses the device's date.
     const FIRST_RECAP_YEAR = 2025;
     const RECAP_RELEASE = { month: 11, day: 25 }; // 25 December (months are 0-based)
+    // Year-on-year changes (personal and global) and variety percentile only
+    // exist in recaps from this year on.
+    const EXTRA_STATS_YEAR = 2026;
     const SLIDE_MS = 7000;
     const CHART_SLIDE_MS = 9000;
     const HOLD_MS = 180;
@@ -288,12 +291,56 @@
 
     /* ---------- story definitions ---------------------------------------- */
 
+    // `year_difference` is the percentage change from last year's count.
+    function yearOnYearStory(year, consumptions) {
+        const { consumption_count: count, previous_year_count: previous } = consumptions;
+        const change = consumptions.year_difference;
+        // With nothing logged last year there is no meaningful percentage.
+        if (!previous || change == null) return null;
+
+        const same = count === previous;
+        return {
+            card: "01",
+            layout: "label",
+            render: () => [
+                same
+                    ? line("headline", 0, "That's exactly the", big("Same", "red", { count: false }), "as last year")
+                    : line(
+                          "headline",
+                          0,
+                          "That's",
+                          big(`${fmt(Math.abs(change))}%`, "red", { count: false }),
+                          count > previous ? "more than last year" : "less than last year",
+                      ),
+                line("subline", 3, "You had ", accent(fmt(previous), "red"), ` in ${year - 1}`),
+            ],
+        };
+    }
+
+    // One-line version of the above for the global consumptions card.
+    function globalYearOnYearLine(year, consumptions) {
+        const { count, previous_year_count: previous, year_difference: change } =
+            consumptions || {};
+        if (!previous || change == null) return null;
+        if (count === previous) return line("subline", 5, `Exactly the same as ${year - 1}!`);
+        return line(
+            "subline",
+            5,
+            "That's ",
+            accent(`${fmt(Math.abs(change))}%`, "blue"),
+            count > previous ? " more than the " : " less than the ",
+            accent(fmt(previous), "blue"),
+            ` in ${year - 1}`,
+        );
+    }
+
     function buildStories(year, user, recap, global) {
         const consumptions = recap.consumptions || {};
         const categories = recap.categories || [];
         const topItems = recap.top_items || [];
         const weekly = global.weekly_counts || [];
         const topDay = getTopDay(recap.days);
+        const hasExtras = year >= EXTRA_STATS_YEAR;
 
         return [
             {
@@ -334,6 +381,7 @@
                         ),
                 ],
             },
+            hasExtras && yearOnYearStory(year, consumptions),
             {
                 card: "03",
                 layout: "label",
@@ -352,6 +400,15 @@
                         accent(categories.length, "red"),
                         categories.length === 1 ? " category!" : " categories!",
                     ),
+                    hasExtras &&
+                        consumptions.variety_percentile != null &&
+                        line(
+                            "subline",
+                            5,
+                            "That puts you in the top ",
+                            accent(`${consumptions.variety_percentile}%`, "red"),
+                            " for variety!",
+                        ),
                 ],
             },
             {
@@ -430,13 +487,14 @@
                     ),
                     weekly.length > 0 &&
                         line("subline", 3, "Since ", accent(formatDate(weekly[0].week_start), "blue")),
+                    hasExtras && globalYearOnYearLine(year, global.consumptions),
                 ],
             },
             {
                 card: "10",
                 layout: "label",
                 render: () => [
-                    line("headline", 0, "We added", big(global.items?.count, "red"), "new items"),
+                    line("headline", 0, "We added", big(global.items?.count, "red"), hasExtras ? `new items in ${year}` : "new items"),
                     line("subline", 3, "Thank you!"),
                 ],
             },
@@ -485,7 +543,7 @@
                     ),
                 ],
             },
-        ];
+        ].filter(Boolean);
     }
 
     /* ---------- SVG backgrounds ------------------------------------------ */

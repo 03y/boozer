@@ -8,6 +8,7 @@ CREATE TABLE users(
     password    VARCHAR         NOT NULL,
     created     INT             NOT NULL,
     recap_2025  JSONB,
+    recap_2026  JSONB,
     admin       BOOLEAN         NOT NULL    DEFAULT FALSE
 );
 

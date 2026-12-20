@@ -110,6 +110,12 @@ type ConsumptionStats struct {
 	Consumption_Count int `json:"consumption_count"`
 	Percentile        int `json:"percentile"`
 	Variety           int `json:"variety"`
+
+	// Only present in recaps from 2026 on, and not for every user, so they are
+	// left out of the response when missing rather than sent as 0.
+	PreviousYearCount *int `json:"previous_year_count,omitempty"`
+	YearDifference    *int `json:"year_difference,omitempty"` // % change on previous year
+	VarietyPercentile *int `json:"variety_percentile,omitempty"`
 }
 
 type TopCategoryEntry struct {
@@ -154,11 +160,19 @@ type UsersStats struct {
 	Count int `json:"count"`
 }
 
+type GlobalConsumptionStats struct {
+	Count int `json:"count"`
+
+	// Only present in recaps from 2026 on.
+	PreviousYearCount *int `json:"previous_year_count,omitempty"`
+	YearDifference    *int `json:"year_difference,omitempty"` // % change on previous year
+}
+
 type GlobalRecap struct {
-	Items        ItemsStats    `json:"items"`
-	Users        UsersStats    `json:"users"`
-	Consumptions UsersStats    `json:"consumptions"`
-	WeeklyCounts []WeeklyCount `json:"weekly_counts"`
+	Items        ItemsStats             `json:"items"`
+	Users        UsersStats             `json:"users"`
+	Consumptions GlobalConsumptionStats `json:"consumptions"`
+	WeeklyCounts []WeeklyCount          `json:"weekly_counts"`
 }
 
 type PrivateLeaderboard struct {

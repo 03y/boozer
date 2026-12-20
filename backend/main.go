@@ -979,6 +979,13 @@ func (a *App) GetUserConsumptions(c *gin.Context) {
 	c.JSON(http.StatusOK, consumptions)
 }
 
+// userRecapQueries maps each recap year to the query for its column. Column
+// names can't be bound as parameters, so only years listed here are served.
+var userRecapQueries = map[string]string{
+	"2025": "SELECT recap_2025 FROM users WHERE username=$1",
+	"2026": "SELECT recap_2026 FROM users WHERE username=$1",
+}
+
 func (a *App) GetUserRecap(c *gin.Context) {
 	var errorResponse models.ErrorResponse
 
@@ -998,8 +1005,16 @@ func (a *App) GetUserRecap(c *gin.Context) {
 	if c.Param("username") != "" {
 		// check recap we are getting is ours
 		if claims["username"] == c.Param("username") {
+			// requests without a year get 2025, as before years were supported
+			query, ok := userRecapQueries[c.DefaultQuery("year", "2025")]
+			if !ok {
+				errorResponse.Error = "recap not available"
+				c.JSON(http.StatusOK, errorResponse)
+				return
+			}
+
 			var recap models.UserRecap
-			err = a.DB.QueryRow(context.Background(), "SELECT recap_2025 FROM users WHERE username=$1", claims["username"]).Scan(&recap)
+			err = a.DB.QueryRow(context.Background(), query, claims["username"]).Scan(&recap)
 			if err != nil {
 				slog.Info("failed to get recap", "user", claims["username"], "error", err)
 				errorResponse.Error = "recap not available"
@@ -1803,7 +1818,7 @@ func (a *App) setUpRouter(writer io.Writer) *gin.Engine {
 	router.GET(API_V2_BASE_URL+"/users/:username/consumptions", a.GetUserConsumptions)
 	router.GET(API_V2_BASE_URL+"/users/:username/items/count", a.GetUserItemCount)
 	router.GET(API_V2_BASE_URL+"/users/:username/units", a.GetUserUnitsSum)
-	router.GET(API_V2_BASE_URL+"/users/:username/recap", a.GetUserRecap) // TODO: update to specify year
+	router.GET(API_V2_BASE_URL+"/users/:username/recap", a.GetUserRecap) // ?year=2026
 
 	router.GET(API_V2_BASE_URL+"/recaps/:year", a.GetGlobalRecap)
 
