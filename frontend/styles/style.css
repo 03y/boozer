@@ -68,6 +68,32 @@ a {
     color: var(--text-color);
 }
 
+.recap-banner {
+    padding: 14px 20px;
+    background-color: var(--tartan-green);
+    text-align: center;
+}
+
+.recap-banner[hidden] {
+    display: none;
+}
+
+.recap-banner:has(a) {
+    padding: 0;
+}
+
+.recap-banner a {
+    display: block;
+    padding: 14px 20px;
+    font-weight: bold;
+}
+
+.recap-countdown {
+    color: var(--motd-color);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .container {
     max-width: 1200px;
     margin: 0 auto;

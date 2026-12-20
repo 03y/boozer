@@ -1,3 +1,9 @@
+/* ==========================================================================
+   Boozer year recap — "stories" style viewer
+   Layout is driven by container queries so the 3:4 card always fits the
+   space left under the nav, on any phone, tablet or desktop.
+   ========================================================================== */
+
 :root {
     --primary-red: #d52e39;
     --primary-yellow: #ffcf38;
@@ -5,146 +11,468 @@
     --secondary-lightblue: #7fccdc;
     --secondary-blue: #3456a3;
     --secondary-orange: #e04c25;
+
+    --card-ink: #000;
+    --card-frame: #08090a;
+    --chrome-ink: rgba(255, 255, 255, 0.92);
+    --chrome-dim: rgba(255, 255, 255, 0.55);
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @font-face {
-  font-family: "sufler";
-  src:
-    url("../fonts/vfc-sufler.woff2") format("woff2"),
-    url("../fonts/vfc-sufler.woff") format("woff");
-  font-weight: normal;
-  font-style: normal;
-}
-
-
-@font-face {
-  font-family: "sufler-press";
-  src:
-    url("../fonts/vfc-sufler-press.woff2") format("woff2"),
-    url("../fonts/vfc-sufler-press.woff") format("woff");
-  font-weight: normal;
-  font-style: normal;
+    font-family: "sufler";
+    src:
+        url("../fonts/vfc-sufler.woff2") format("woff2"),
+        url("../fonts/vfc-sufler.woff") format("woff");
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
 }
 
 @font-face {
-  font-family: "gilgan";
-  src:
-    url("../fonts/gilgan.woff2") format("woff2"),
-    url("../fonts/gilgan.woff") format("woff");
-  font-weight: normal;
-  font-style: normal;
+    font-family: "sufler-press";
+    src:
+        url("../fonts/vfc-sufler-press.woff2") format("woff2"),
+        url("../fonts/vfc-sufler-press.woff") format("woff");
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
 }
 
-.story-container {
+@font-face {
+    font-family: "gilgan";
+    src:
+        url("../fonts/gilgan.woff2") format("woff2"),
+        url("../fonts/gilgan.woff") format("woff");
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* The card SVGs reference these family names internally. Now that the SVGs
+   are inlined (see recap.js) these aliases make their label text render in
+   the right typefaces instead of a system fallback. */
+@font-face {
+    font-family: "GilganRegular";
+    src:
+        url("../fonts/gilgan.woff2") format("woff2"),
+        url("../fonts/gilgan.woff") format("woff");
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "VFCSuflerPress";
+    src:
+        url("../fonts/vfc-sufler-press.woff2") format("woff2"),
+        url("../fonts/vfc-sufler-press.woff") format("woff");
+    font-display: swap;
+}
+
+/* ---------- Page shell -------------------------------------------------- */
+
+html:has(body.recap-page) {
+    height: 100%;
+}
+
+body.recap-page {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+body.recap-page nav {
+    flex: none;
+}
+
+.recap-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    container: stage / size;
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+    box-sizing: border-box;
+}
+
+/* The viewer is a 3-row grid (header / card / footer) filling the stage.
+   The middle row is its own size container, so the 3:4 card is sized to
+   exactly the space that is left, whatever the header and footer measure.
+   --chrome is only an estimate used to keep header/footer as wide as the
+   card; it never causes overflow. */
+.recap {
+    --chrome: 96px;
+    --w: min(100cqw, (100cqh - var(--chrome)) * 0.75, 520px);
+    width: max(var(--w), min(100cqw, 280px));
+    height: min(100cqh, var(--w) / 0.75 + var(--chrome));
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    color: var(--chrome-ink);
+}
+
+.recap-card-slot {
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    container: slot / size;
+}
+
+/* ---------- Header: progress + meta ------------------------------------ */
+
+/* Fixed heights keep --chrome exact: 40 + 40 + 2 x 8px gap = 96px. */
+.recap-header,
+.recap-footer {
+    margin: 0;
+    padding: 0;
+    text-align: left;
+}
+
+.recap-header {
+    height: 40px;
+}
+
+.recap-progress {
+    display: flex;
+    gap: 4px;
+    height: 4px;
+}
+
+.recap-progress .bar {
+    flex: 1;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.25);
+    overflow: hidden;
+}
+
+.recap-progress .fill {
+    height: 100%;
+    background: var(--chrome-ink);
+    transform: scaleX(0);
+    transform-origin: left center;
+    will-change: transform;
+}
+
+.recap-progress .bar.done .fill {
+    transform: scaleX(1);
+}
+
+.recap-meta {
+    display: flex;
     align-items: center;
-    margin-top: 2rem;
+    gap: 8px;
+    height: 36px;
 }
 
-.recap-wrapper {
-    width: 100%;
+.recap-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: "sufler-press", sans-serif;
+    letter-spacing: 0.04em;
+    font-size: 0.95rem;
+    text-transform: uppercase;
 }
 
-@media (min-width: 768px) {
-    .recap-wrapper {
-        width: 480px;
+.recap-years {
+    display: flex;
+    gap: 4px;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.recap-years[hidden] {
+    display: none;
+}
+
+.recap-year {
+    min-width: 44px;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--chrome-dim);
+    font: inherit;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color 0.2s,
+        color 0.2s;
+}
+
+.recap-year[aria-pressed="true"] {
+    background: var(--chrome-ink);
+    color: var(--card-frame);
+}
+
+.recap-year:focus-visible {
+    outline: 2px solid var(--primary-yellow);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) {
+    .recap-year:hover:not([aria-pressed="true"]) {
+        color: var(--chrome-ink);
     }
 }
 
-.story-view {
-    position: relative;
-    width: 100%;
-    height: 640px;
+.recap-counter {
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.85rem;
+    color: var(--chrome-dim);
 }
 
-.story-image {
-    width: 100%;
-    height: 100%;
-    object-fit: scale-down;
-    max-width: 100%;
-    border: none;
-    opacity: 0.33;
-    transition: opacity 0.5s ease-in-out;
-}
+/* ---------- Buttons ----------------------------------------------------- */
 
-.story-progress-bars {
-    display: flex;
-    gap: 4px;
+.recap-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin: -4px;
     padding: 0;
-    box-sizing: border-box;
-    margin-bottom: 8px; /* Space between bar and image */
-}
-
-.progress-bar {
-    flex-grow: 1;
-    height: 4px;
-    background-color: rgba(0, 0, 0, 0.2);
-}
-
-.progress-bar-fill {
-    height: 100%;
-    width: 0;
-    background-color: #333;
-    transition: width 7s linear;
-}
-
-.story-nav {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    background: none;
-    border: none;
-    color: white;
-    font-size: 3rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--chrome-ink);
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color 0.15s,
+        opacity 0.15s,
+        transform 0.15s;
 }
 
-.story-nav.back {
-    left: 10px;
+.recap-icon-btn[hidden] {
+    display: none;
 }
 
-.story-nav.next {
-    right: 10px;
+.recap-icon-btn svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
 }
 
-.story-text {
-    position: absolute;
-    top: 15%;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 1.5rem;
+.recap-step svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.recap-icon-btn:active:not(:disabled) {
+    transform: scale(0.9);
+}
+
+.recap-icon-btn:disabled {
+    opacity: 0.25;
+    cursor: default;
+}
+
+.recap-icon-btn:focus-visible,
+.recap-card:focus-visible,
+.recap-action:focus-visible {
+    outline: 2px solid var(--primary-yellow);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) {
+    .recap-icon-btn:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.12);
+    }
+}
+
+.recap-icon-btn .icon-play,
+.recap.is-paused .recap-icon-btn .icon-pause {
+    display: none;
+}
+
+.recap.is-paused .recap-icon-btn .icon-play {
+    display: block;
+}
+
+/* ---------- Footer ------------------------------------------------------ */
+
+.recap-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 40px;
+    padding: 0 4px;
+}
+
+.recap-hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--chrome-dim);
     text-align: center;
-    font-style: bold;
-    font-family: "sufler-press", sans-serif;
-    width = 80%;
-    color: black;
+    transition: opacity 0.4s;
 }
 
-.story-subtext {
+.recap-hint .hint-pointer {
+    display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .recap-hint .hint-touch {
+        display: none;
+    }
+    .recap-hint .hint-pointer {
+        display: inline;
+    }
+}
+
+.recap.has-interacted .recap-hint {
+    opacity: 0;
+}
+
+/* ---------- Card -------------------------------------------------------- */
+
+.recap-card {
+    position: relative;
+    width: min(100cqw, 100cqh * 0.75);
+    aspect-ratio: 3 / 4;
+    container: card / inline-size;
+    border-radius: clamp(8px, 2.5cqw, 16px);
+    overflow: hidden;
+    background: var(--card-frame);
+    box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.3),
+        0 12px 40px rgba(0, 0, 0, 0.45);
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    outline: none;
+}
+
+.recap.is-loading .recap-card,
+.recap.is-message .recap-card {
+    cursor: default;
+}
+
+.recap-slides {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 1rem;
+    inset: 0;
+}
+
+/* ---------- Slides ------------------------------------------------------ */
+
+.slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity 0.35s ease,
+        visibility 0s linear 0.35s;
+}
+
+.slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.35s ease;
+    z-index: 1;
+}
+
+.slide-bg {
+    position: absolute;
+    inset: 0;
+}
+
+.slide-bg svg,
+.slide-bg img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    border: 0;
+}
+
+/* Safe content area, matching the coloured panel of each card template.
+   "label" cards have vertical print on both edges; "plain" cards have the
+   Boozer.cc mark in the bottom-right corner. */
+.slide-content {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3cqw;
     text-align: center;
+    color: var(--card-ink);
     font-family: "sufler-press", sans-serif;
-    color: black;
+    font-size: 6cqw;
+    line-height: 1.15;
 }
 
-#story-text-big {
+.slide--label .slide-content {
+    inset: 8% 16% 8% 16%;
+}
+
+.slide--plain .slide-content {
+    inset: 8% 11% 12% 11%;
+}
+
+.slide-content p {
+    margin: 0;
+}
+
+.headline {
+    font-size: 6.6cqw;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.subline {
+    font-size: 4.6cqw;
+    max-width: 92%;
+}
+
+.eyebrow {
+    font-size: 4cqw;
+    opacity: 0.8;
+}
+
+.big {
+    display: block;
     font-family: "sufler", sans-serif;
-    font-size: 4rem;
-    text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
+    font-size: var(--big-size, 17cqw);
+    line-height: 1;
+    margin: 1cqw 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
-#story-text-small {
+.small-accent {
     font-family: "sufler", sans-serif;
-    text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
 }
 
-#summary {
-    font-size: 2rem;
+/* Highlighted words keep the white outline from the original design. */
+.big,
+.small-accent {
+    --o: max(1px, 0.25cqw);
+    text-shadow:
+        calc(var(--o) * -1) calc(var(--o) * -1) 0 #fff,
+        var(--o) calc(var(--o) * -1) 0 #fff,
+        calc(var(--o) * -1) var(--o) 0 #fff,
+        var(--o) var(--o) 0 #fff,
+        0 var(--o) 0 #fff,
+        0 calc(var(--o) * -1) 0 #fff;
 }
 
 .highlight-red {
@@ -159,22 +487,484 @@
     color: var(--secondary-blue);
 }
 
-#col {
-    float: left;
-    width: 50%;
+/* Entrance animation, re-triggered every time a slide becomes active. */
+.slide .reveal {
+    opacity: 0;
+}
+
+.slide.is-active .reveal {
+    animation: recap-rise 0.6s var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 110ms + 120ms);
+}
+
+@keyframes recap-rise {
+    from {
+        opacity: 0;
+        transform: translateY(4cqw) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.slide.is-active .big.reveal {
+    animation-name: recap-pop;
+}
+
+@keyframes recap-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+    100% {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* ---------- Charts (plain HTML/CSS, no chart library) ------------------- */
+
+.chart {
+    width: 100%;
+    font-family: "sufler-press", sans-serif;
+    color: var(--card-ink);
+}
+
+.chart-empty {
+    font-size: 4.4cqw;
+    opacity: 0.8;
+    margin-top: 6cqw;
+}
+
+/* Horizontal bars (top items) */
+.hbars {
+    list-style: none;
+    margin: 2cqw 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4cqw;
+}
+
+.hbar {
+    display: grid;
+    grid-template-columns: 6cqw 1fr;
+    align-items: center;
+    column-gap: 2cqw;
     text-align: left;
 }
 
-#row:after {
-    display: table;
-    clear: both;
-    bottom: 10%;
+.hbar-rank {
+    font-family: "sufler", sans-serif;
+    font-size: 6cqw;
+    text-align: center;
 }
 
-#main {
+.hbar-body {
+    min-width: 0;
+}
+
+.hbar-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 2cqw;
+    font-size: 3.9cqw;
+    margin-bottom: 1cqw;
+}
+
+.hbar-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hbar-value {
+    flex: none;
+    font-family: "sufler", sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.hbar-track {
+    height: 5.4cqw;
+}
+
+.bar-fill {
+    height: 100%;
+    width: var(--w);
+    min-width: 2cqw;
+    background: var(--c);
+    border: max(1px, 0.4cqw) solid var(--card-ink);
+    border-radius: 1cqw;
+    box-sizing: border-box;
+    transform-origin: left center;
+}
+
+.slide.is-active .hbar .bar-fill {
+    animation: recap-grow-x 0.9s var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 90ms + 300ms);
+}
+
+@keyframes recap-grow-x {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+/* Vertical columns (day of week) */
+.vbars {
+    display: grid;
+    grid-template-columns: repeat(var(--n, 7), 1fr);
+    align-items: end;
+    gap: 1.8cqw;
+    height: 48cqw;
+    margin-top: 4cqw;
+}
+
+.vbar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    min-width: 0;
+}
+
+.vbar-value {
+    font-family: "sufler", sans-serif;
+    font-size: 3.8cqw;
+    margin-bottom: 1cqw;
+}
+
+.vbar .bar-fill {
+    width: 100%;
+    min-width: 0;
+    height: var(--h);
+    min-height: 1.2cqw;
+    transform-origin: center bottom;
+}
+
+.vbar-label {
+    font-size: 3.4cqw;
+    margin-top: 1.6cqw;
+    text-transform: uppercase;
+}
+
+.vbar.is-top .vbar-label {
+    font-family: "sufler", sans-serif;
+    text-decoration: underline;
+    text-underline-offset: 0.6cqw;
+}
+
+.slide.is-active .vbar .bar-fill {
+    animation: recap-grow-y 0.8s var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 60ms + 300ms);
+}
+
+@keyframes recap-grow-y {
+    from {
+        transform: scaleY(0);
+    }
+}
+
+/* Donut (categories) */
+.donut-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4cqw;
+    margin-top: 2cqw;
+}
+
+.donut {
+    position: relative;
+    width: 40cqw;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--donut);
+    border: max(1px, 0.5cqw) solid var(--card-ink);
+    box-sizing: border-box;
+}
+
+.donut::after {
+    content: "";
     position: absolute;
-    top: 30%;
-    left: 50%;
-    transform: translateX(-50%);
+    inset: 24%;
+    border-radius: 50%;
+    background: var(--primary-red);
+    border: inherit;
 }
 
+.donut-center {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-content: center;
+    font-family: "sufler", sans-serif;
+    font-size: 7cqw;
+    line-height: 1;
+}
+
+.donut-center small {
+    display: block;
+    font-family: "sufler-press", sans-serif;
+    font-size: 2.6cqw;
+    margin-top: 0.6cqw;
+}
+
+.slide.is-active .donut {
+    animation: recap-spin-in 0.9s var(--ease-out) both 0.25s;
+}
+
+@keyframes recap-spin-in {
+    from {
+        opacity: 0;
+        transform: rotate(-120deg) scale(0.6);
+    }
+}
+
+.legend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1.6cqw;
+    font-size: 3.9cqw;
+    text-align: left;
+}
+
+.legend li {
+    display: grid;
+    grid-template-columns: 3.6cqw 1fr auto;
+    align-items: center;
+    gap: 2cqw;
+}
+
+.legend .swatch {
+    width: 3.6cqw;
+    height: 3.6cqw;
+    border-radius: 0.8cqw;
+    background: var(--c);
+    border: max(1px, 0.4cqw) solid var(--card-ink);
+    box-sizing: border-box;
+}
+
+.legend .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.legend .pct {
+    font-family: "sufler", sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Weekly histogram (global) */
+.histogram {
+    margin-top: 2cqw;
+}
+
+.histogram-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: max(1px, 0.35cqw);
+    height: 46cqw;
+    padding-bottom: max(1px, 0.4cqw);
+    border-bottom: max(1px, 0.5cqw) solid var(--card-ink);
+}
+
+.histogram-bars span {
+    flex: 1;
+    min-width: 0;
+    height: var(--h);
+    min-height: 1px;
+    background: var(--c, var(--primary-green));
+    border-radius: 0.6cqw 0.6cqw 0 0;
+    transform-origin: center bottom;
+}
+
+.histogram-bars span.is-peak {
+    background: var(--primary-yellow);
+    box-shadow: 0 0 0 max(1px, 0.3cqw) var(--card-ink);
+}
+
+.slide.is-active .histogram-bars span {
+    animation: recap-grow-y 0.6s var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 14ms + 250ms);
+}
+
+.histogram-axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 3.2cqw;
+    margin-top: 1.4cqw;
+    text-transform: uppercase;
+}
+
+.chart-caption {
+    font-size: 3.8cqw;
+    margin-top: 5cqw;
+}
+
+/* ---------- End-card actions ------------------------------------------- */
+
+.recap-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3cqw;
+    margin-top: 4cqw;
+}
+
+.recap-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 5cqw;
+    border: max(1px, 0.5cqw) solid var(--card-ink);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--card-ink);
+    font: inherit;
+    font-size: 4cqw;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.15s;
+}
+
+.recap-action.primary {
+    background: var(--primary-red);
+    color: #fff;
+}
+
+.recap-action:active {
+    transform: scale(0.95);
+}
+
+/* ---------- Loading / message states ----------------------------------- */
+
+.recap-status {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 12%;
+    text-align: center;
+    background:
+        radial-gradient(circle at 30% 20%, rgba(255, 207, 56, 0.12), transparent 60%),
+        var(--card-frame);
+    color: var(--chrome-ink);
+    font-family: "sufler-press", sans-serif;
+    font-size: clamp(0.95rem, 4.5cqw, 1.2rem);
+    cursor: default;
+}
+
+.recap.is-loading .recap-status,
+.recap.is-message .recap-status {
+    display: flex;
+}
+
+.recap-status p {
+    margin: 0;
+}
+
+.recap-status a {
+    color: var(--primary-yellow);
+}
+
+.recap.is-message .recap-spinner {
+    display: none;
+}
+
+.recap-spinner {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 4px solid rgba(255, 255, 255, 0.15);
+    border-top-color: var(--primary-yellow);
+    animation: recap-spin 0.8s linear infinite;
+}
+
+@keyframes recap-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.recap.is-loading .recap-footer,
+.recap.is-message .recap-footer,
+.recap.is-message .recap-progress {
+    visibility: hidden;
+}
+
+/* "Paused" badge while holding */
+.recap-paused-badge {
+    position: absolute;
+    top: 1.5%;
+    left: 50%;
+    z-index: 5;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: translate(-50%, -6px);
+    transition:
+        opacity 0.2s,
+        transform 0.2s;
+    pointer-events: none;
+}
+
+.recap.is-paused .recap-paused-badge {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+/* ---------- Small / large screen tweaks -------------------------------- */
+
+/* Very short landscape phones: drop the footer, the card is still tappable. */
+@media (max-height: 480px) {
+    .recap {
+        --chrome: 56px;
+    }
+    .recap-footer {
+        display: none;
+    }
+}
+
+@media (min-width: 768px) {
+    .recap-stage {
+        padding: 24px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slide,
+    .slide.is-active {
+        transition: none;
+    }
+    .slide.is-active .reveal,
+    .slide.is-active .bar-fill,
+    .slide.is-active .donut,
+    .slide.is-active .histogram-bars span {
+        animation: none;
+        opacity: 1;
+    }
+}
